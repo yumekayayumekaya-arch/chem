@@ -16,12 +16,27 @@ export default async (req) => {
 
   try {
     const body = await req.json();
-    const prompt = body.prompt || body.text || body.question || "";
+    const promptText = body.promptText || body.prompt || body.text || "";
+    const imageBase64 = body.imageBase64 || "";
+    const imageMime = body.imageMime || "image/jpeg";
 
-    if (!prompt) {
-      return new Response(JSON.stringify({ error: "Prompt is required" }), {
+    if (!promptText && !imageBase64) {
+      return new Response(JSON.stringify({ error: "Prompt or image is required" }), {
         status: 400,
         headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const parts = [];
+    if (promptText) {
+      parts.push({ text: promptText });
+    }
+    if (imageBase64) {
+      parts.push({
+        inline_data: {
+          mime_type: imageMime,
+          data: imageBase64,
+        },
       });
     }
 
@@ -31,15 +46,18 @@ export default async (req) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
+        contents: [{ parts }],
+        generationConfig: {
+          responseMimeType: "application/json",
+        },
       }),
     });
 
-    const data = await geminiRes.json();
+    const rawData = await geminiRes.json();
 
     if (!geminiRes.ok) {
       return new Response(
-        JSON.stringify({ error: data.error?.message || "Gemini API error" }),
+        JSON.stringify({ error: rawData.error?.message || "Gemini API error" }),
         {
           status: geminiRes.status,
           headers: { "Content-Type": "application/json" },
@@ -47,10 +65,21 @@ export default async (req) => {
       );
     }
 
-    const reply =
-      data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    const rawText = rawData.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
+    const cleaned = rawText
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
 
-    return new Response(JSON.stringify({ text: reply, reply }), {
+    let parsed = {};
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      parsed = { explanation: rawText };
+    }
+
+    return new Response(JSON.stringify(parsed), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
