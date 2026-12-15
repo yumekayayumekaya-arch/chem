@@ -40,7 +40,8 @@ export default async (req) => {
       });
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const modelName = "gemini-2.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     const geminiRes = await fetch(url, {
       method: "POST",
@@ -53,11 +54,23 @@ export default async (req) => {
       }),
     });
 
-    const rawData = await geminiRes.json();
+    const rawTextResponse = await geminiRes.text();
+    let rawData = {};
+    try {
+      rawData = JSON.parse(rawTextResponse);
+    } catch {
+      rawData = { raw: rawTextResponse };
+    }
 
     if (!geminiRes.ok) {
+      const detail =
+        rawData.error?.message ||
+        rawTextResponse.slice(0, 200) ||
+        "Unknown error";
       return new Response(
-        JSON.stringify({ error: rawData.error?.message || "Gemini API error" }),
+        JSON.stringify({
+          error: `[${modelName} / HTTP ${geminiRes.status}] ${detail}`,
+        }),
         {
           status: geminiRes.status,
           headers: { "Content-Type": "application/json" },
@@ -85,7 +98,7 @@ export default async (req) => {
     });
   } catch (err) {
     return new Response(
-      JSON.stringify({ error: err?.message || "Server error" }),
+      JSON.stringify({ error: `Function error: ${err?.message || "Server error"}` }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
   }
