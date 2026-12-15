@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>化学 演習アプリ（第1回 物質の状態・気体・溶液・中和滴定・水和物）</title>
+
+  <!-- PWA / iOS ホーム画面対応 -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="化学演習" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="top-header">
+      <div class="header-inner">
+        <div class="brand-block">
+          <p class="eyebrow">共通テスト対策・化学 演習</p>
+          <h1 class="app-title">物質の状態・気体・溶液・中和滴定・水和物</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-add-question" class="btn btn-primary">＋ 問題を追加</button>
+          <button type="button" id="btn-manage-data" class="btn btn-secondary">💾 管理</button>
+        </div>
+      </div>
+
+      <section id="stats-dashboard" class="stats-dashboard" aria-label="正答率ダッシュボード"></section>
+
+      <nav class="filter-bar" aria-label="出題フィルターと表示切替">
+        <div id="unit-filters" class="filter-group"></div>
+        <div class="filter-group mode-group">
+          <button type="button" id="filter-weak" class="chip-btn">🔥 苦手単元だけ</button>
+          <button type="button" id="filter-memo" class="chip-btn">📝 メモありのみ</button>
+          <button type="button" id="toggle-view-mode" class="chip-btn">一覧表示に切替</button>
+        </div>
+      </nav>
+    </header>
+
+    <main id="quiz-container" class="quiz-container" aria-live="polite"></main>
+
+    <footer id="quiz-footer" class="quiz-footer"></footer>
+  </div>
+
+  <!-- 問題追加・編集・AI生成モーダル -->
+  <div id="question-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="q-modal-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="q-modal-title">問題を追加</h2>
+        <button type="button" class="icon-close" data-close-modal="question-modal" aria-label="閉じる">✕</button>
+      </div>
+
+      <form id="question-form" class="modal-body form-stack">
+        <input type="hidden" id="edit-question-id" />
+
+        <div class="ai-toolbar">
+          <div class="ai-image-upload">
+            <label for="ai-source-image" class="btn btn-outline">📷 問題画像を選択</label>
+            <input type="file" id="ai-source-image" accept="image/*" class="sr-only" />
+            <span id="ai-image-name" class="muted-text">画像未選択</span>
+          </div>
+          <div class="ai-buttons">
+            <button type="button" id="btn-ai-from-image" class="btn btn-accent">📷 画像から一括作成</button>
+            <button type="button" id="btn-ai-solve-explain" class="btn btn-accent">✨ AIで正解と解説を生成</button>
+          </div>
+        </div>
+        <p id="ai-status-msg" class="ai-status" role="status"></p>
+
+        <div class="form-row-2">
+          <label class="field">
+            <span class="field-label">単元・大問</span>
+            <input type="text" id="q-unit" list="unit-datalist" placeholder="例：第3問 気体・溶解度" required />
+            <datalist id="unit-datalist"></datalist>
+          </label>
+          <label class="field">
+            <span class="field-label">問題番号・ラベル</span>
+            <input type="text" id="q-label" placeholder="例：問3 または 類題" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="field-label">問題文（H2O, CO2 などは自動で下付き表示）</span>
+          <textarea id="q-prompt" rows="4" required placeholder="問題文を入力してください"></textarea>
+        </label>
+
+        <div class="field">
+          <div class="field-label-row">
+            <span class="field-label">選択肢（正解にチェックを入れてください）</span>
+            <button type="button" id="btn-add-choice" class="btn-link">＋ 選択肢を追加</button>
+          </div>
+          <div id="choices-editor" class="choices-editor"></div>
+        </div>
+
+        <label class="field">
+          <span class="field-label">解説（途中式・ポイント）</span>
+          <textarea id="q-explanation" rows="5" placeholder="解説を入力するか、AIで自動生成してください"></textarea>
+        </label>
+
+        <div class="field">
+          <span class="field-label">図・グラフ画像（任意）</span>
+          <div class="image-attach-row">
+            <input type="file" id="q-diagram-file" accept="image/*" />
+            <button type="button" id="btn-clear-diagram" class="btn btn-ghost btn-sm">画像を削除</button>
+          </div>
+          <div id="q-diagram-preview" class="diagram-preview"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="question-modal">キャンセル</button>
+          <button type="submit" class="btn btn-primary">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- データ管理・バックアップモーダル -->
+  <div id="manage-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="m-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="m-modal-title">データ管理・バックアップ</h2>
+        <button type="button" class="icon-close" data-close-modal="manage-modal" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <p class="muted-text">
+          追加・編集した問題、解答履歴、各問題のマイメモはブラウザ（localStorage）に自動保存されます。機種変更やバックアップ用にJSONファイルを書き出し・読み込みできます。
+        </p>
+        <div class="manage-actions">
+          <button type="button" id="btn-export-json" class="btn btn-primary">⬇ JSONバックアップを書き出し</button>
+          <label class="btn btn-secondary">
+            ⬆ JSONを読み込み
+            <input type="file" id="input-import-json" accept="application/json,.json" class="sr-only" />
+          </label>
+        </div>
+        <hr class="divider" />
+        <div class="danger-zone">
+          <button type="button" id="btn-reset-answers" class="btn btn-outline">解答履歴・正答率をリセット</button>
+          <button type="button" id="btn-restore-defaults" class="btn btn-danger">初期問題（全14問）の状態に戻す</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
