@@ -1,0 +1,23 @@
+{
+  "name": "化学 演習アプリ（共通テスト対策）",
+  "short_name": "化学演習",
+  "description": "物質の状態・気体・溶液・中和滴定・水和物の演習、正答率管理、苦手単元出題、類似問題作成、AI解説連携に対応したPWA",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#1e3a8a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
